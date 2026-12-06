@@ -1,2 +1,6 @@
 node_modules
 .env
+# Dữ liệu chạy của game (cấp chó, vinh danh) - không đưa lên git
+game/save.json
+game/save.corrupt-*.json
+game/*.tmp

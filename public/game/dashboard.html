@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mèo Boss vs Chó Ngố - Bảng điều khiển game</title>
+  <style>
+    :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e8eaf0; --muted:#8a91a1; --accent:#fe2c55; --cyan:#25f4ee; --ok:#3ddc84; --warn:#ffd166; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+    header { padding:12px 20px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    header h1 { font-size:17px; margin:0; }
+    header a { color:var(--cyan); font-size:13px; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--accent); }
+    .dot.on { background:var(--ok); }
+    main { display:grid; grid-template-columns: 300px 1fr 1fr; gap:14px; padding:14px 20px; align-items:start; }
+    @media (max-width: 1200px) { main { grid-template-columns: 1fr 1fr; } .col-preview { grid-row: span 2; } }
+    @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+    .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px; display:flex; justify-content:space-between; align-items:center; }
+    input, select, textarea { padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:#0b0d11; color:var(--text); font-size:14px; font-family:inherit; }
+    textarea { width:100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; }
+    button { padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:#232834; color:var(--text); cursor:pointer; font-size:13px; }
+    button:hover { border-color:var(--muted); }
+    button:active { transform:translateY(1px); }
+    button.primary { background:var(--accent); border-color:var(--accent); font-weight:600; }
+    button.danger { border-color:#7a2a35; color:#ff8fa0; }
+    button.on { background:#1d4d33; border-color:var(--ok); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+    .row.tight { margin-top:4px; }
+    .muted { color:var(--muted); font-size:12px; }
+    .grow { flex:1; min-width:120px; }
+    /* Thanh đo */
+    .meter { margin:6px 0 10px; }
+    .meter .lb { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+    .bar { height:12px; border-radius:8px; background:#0b0d11; overflow:hidden; border:1px solid var(--line); }
+    .fill { height:100%; width:0; transition:width .4s; }
+    .steps { display:flex; gap:4px; margin-top:4px; }
+    .steps span { flex:1; height:22px; border-radius:6px; background:#0b0d11; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; font-size:12px; }
+    .steps span.on { background:#5a3a1c; border-color:#c97b3a; }
+    .steps span.plate { background:#163049; }
+    .kv { display:grid; grid-template-columns: auto 1fr; gap:4px 10px; font-size:13px; }
+    .kv b { font-weight:600; }
+    .badge { display:inline-block; padding:1px 8px; border-radius:999px; background:#2a2f3a; font-size:12px; }
+    .badge.hot { background:#5a1f2b; color:#ffb3c0; }
+    pre { background:#0b0d11; border-radius:8px; padding:10px; font-size:11.5px; max-height:260px; overflow:auto; margin:8px 0 0; }
+    .preview { width:100%; aspect-ratio: 9 / 16; border:0; border-radius:12px; background:#0b0d11; display:block; }
+    #log { height:300px; overflow-y:auto; display:flex; flex-direction:column; gap:3px; font-size:12.5px; }
+    #log div { padding:4px 8px; border-radius:6px; background:#0b0d11; }
+    #log div.res-ok { border-left:3px solid var(--ok); }
+    #log div.res-no { border-left:3px solid var(--accent); }
+    #log time { color:var(--muted); margin-right:6px; font-variant-numeric: tabular-nums; }
+    .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap:8px 10px; }
+    .grid2 label { font-size:12px; color:var(--muted); display:flex; flex-direction:column; gap:3px; }
+    .grid2 input, .grid2 select { width:100%; }
+    #spamResult { font-size:12.5px; margin-top:8px; }
+    #spamResult table { border-collapse:collapse; width:100%; }
+    #spamResult td { padding:3px 6px; border-bottom:1px solid var(--line); }
+    #spamResult td:last-child { text-align:right; font-variant-numeric: tabular-nums; }
+    .hidden { display:none !important; }
+    .toast { position:fixed; right:16px; bottom:16px; background:#232834; border:1px solid var(--line); padding:10px 14px; border-radius:10px; opacity:0; transition:opacity .3s; pointer-events:none; }
+    .toast.show { opacity:1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div id="dot" class="dot"></div>
+    <h1>🐱 Mèo Boss vs 🐶 Chó Ngố — Bảng điều khiển game</h1>
+    <a href="/game/overlay.html?preview=1" target="_blank">Mở overlay xem thử ↗</a>
+    <a href="/" target="_blank">Bảng điều khiển live cũ ↗</a>
+    <span class="muted">Link OBS: <code id="overlayUrl"></code> <button id="btnCopy">Copy</button></span>
+  </header>
+
+  <main>
+    <!-- Cột 1: xem trước + trạng thái -->
+    <section class="col-preview">
+      <div class="card">
+        <h2>Xem trước overlay <span class="muted" style="text-transform:none">(720x1280)</span></h2>
+        <iframe class="preview" id="preview" title="Overlay"></iframe>
+      </div>
+      <div class="card">
+        <h2>Dữ liệu bền (save.json) <button id="btnSave">Tải lại</button></h2>
+        <div class="kv">
+          <span>Cấp chó</span><b id="pLevel">-</b>
+          <span>Tổng cá đã trộm</span><b id="pFish">-</b>
+        </div>
+        <div class="muted" style="margin-top:8px">Top tặng quà mọi thời đại</div>
+        <ol id="pTop" style="margin:4px 0 0; padding-left:20px; font-size:13px"></ol>
+      </div>
+    </section>
+
+    <!-- Cột 2: trạng thái + điều khiển -->
+    <section>
+      <div class="card">
+        <h2>Trạng thái game</h2>
+        <div class="meter"><div class="lb"><span>🐱 Độ no của mèo</span><b id="vCat">0</b></div><div class="bar"><div class="fill" id="fCat" style="background:linear-gradient(90deg,#ff9a3c,#ffd166)"></div></div></div>
+        <div class="meter"><div class="lb"><span>🐶 Độ thèm của chó</span><b id="vDog">0</b></div><div class="bar"><div class="fill" id="fDog" style="background:linear-gradient(90deg,#c97b3a,#ff5a5f)"></div></div></div>
+        <div class="meter"><div class="lb"><span>🎯 Mục tiêu xu</span><b id="vGoal">0 / 0</b></div><div class="bar"><div class="fill" id="fGoal" style="background:linear-gradient(90deg,#25f4ee,#fe2c55)"></div></div></div>
+        <div class="muted">Vị trí chó (0 = xa, cuối = chạm đĩa cá)</div>
+        <div class="steps" id="steps"></div>
+        <div class="kv" style="margin-top:10px">
+          <span>Mèo</span><span><span class="badge" id="sCat">-</span> <span class="badge hot hidden" id="sHungry">đói</span></span>
+          <span>Chó</span><span><span class="badge" id="sDog">-</span></span>
+          <span>Cá trộm (buổi / tổng)</span><b id="sFish">-</b>
+          <span>Cấp chó</span><b id="sLevel">-</b>
+          <span>Sự kiện</span><span id="sEvent">-</span>
+          <span>Sự kiện tự động</span><span id="sNext">-</span>
+          <span>Hồi chiêu</span><span id="sCd" class="muted">-</span>
+        </div>
+        <pre id="json"></pre>
+      </div>
+
+      <div class="card">
+        <h2>Điều khiển thủ công</h2>
+        <div class="row tight">
+          <button data-admin="catSleep">😴 Mèo ngủ</button>
+          <button data-admin="catWake">👁️ Mèo dậy</button>
+          <button data-admin="catEat">🐟 Mèo ăn</button>
+          <button data-admin="dogStep">🐾 Chó tiến 1 bước</button>
+          <button data-admin="resetSession" class="danger">♻️ Reset buổi live</button>
+        </div>
+        <div class="row">
+          <span class="muted">Sự kiện:</span>
+          <button data-admin="event:mouse">🐭 Chuột chạy qua</button>
+          <button data-admin="event:doorbell">🔔 Chuông cửa</button>
+          <button data-admin="event:spill">🍽️ Đĩa cá bị đổ</button>
+          <button data-admin="event:end">⏹ Kết thúc</button>
+        </div>
+        <div class="row">
+          <button id="btnAuto">Sự kiện tự động: …</button>
+          <span class="muted">"Chó tiến 1 bước" bỏ qua việc mèo chặn, nhưng vẫn xét trộm cá / bị bắt khi chạm đĩa.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Nhật ký</h2>
+        <div id="log"></div>
+      </div>
+    </section>
+
+    <!-- Cột 3: simulator + cấu hình -->
+    <section>
+      <div class="card">
+        <h2>Simulator (không cần live)</h2>
+        <div class="row tight">
+          <input id="simUser" class="grow" placeholder="Username giả lập" value="tester" />
+          <label class="muted"><input type="checkbox" id="simRandom" /> user ngẫu nhiên mỗi lần</label>
+        </div>
+        <div class="row">
+          <button data-chat="cho chó ăn">🐶 cho chó ăn</button>
+          <button data-chat="mèo ngủ">😴 mèo ngủ</button>
+          <button data-chat="mèo dậy">👁️ mèo dậy</button>
+          <button data-chat="mèo ăn">🐟 mèo ăn</button>
+          <button data-chat="bắt chuột">🐭 bắt chuột</button>
+        </div>
+        <div class="row">
+          <input id="simText" class="grow" placeholder='Bình luận tuỳ ý, ví dụ: CHO CHÓ ĂN!!!' />
+          <button id="btnText">Gửi bình luận</button>
+        </div>
+        <div class="row">
+          <span class="muted">Quà:</span>
+          <button data-gift="small">🌹 Quà nhỏ</button>
+          <button data-gift="medium">🍩 Quà vừa</button>
+          <button data-gift="large">🌌 Quà lớn</button>
+        </div>
+        <div class="row">
+          <input id="giftCoins" type="number" min="1" placeholder="Xu / món" style="width:110px" />
+          <input id="giftCount" type="number" min="1" placeholder="Số lượng (combo)" style="width:150px" />
+          <button id="btnGift">🎁 Gửi quà tuỳ chỉnh</button>
+        </div>
+        <div class="row">
+          <button id="btnSpam" class="primary">⚡ Spam test: 50 lệnh / 10 user / 5 giây</button>
+        </div>
+        <div id="spamResult"></div>
+      </div>
+
+      <div class="card">
+        <h2>Cấu hình nhanh <span class="muted" style="text-transform:none">lưu vào game/config.json</span></h2>
+        <div class="grid2" id="quick">
+          <label>Hồi chiêu "cho chó ăn" (giây)<input type="number" step="0.5" min="0" data-path="commands.feedDog.cooldownMs" data-scale="1000" /></label>
+          <label>Hồi chiêu "mèo ngủ" (giây)<input type="number" step="0.5" min="0" data-path="commands.catSleep.cooldownMs" data-scale="1000" /></label>
+          <label>Hồi chiêu "mèo dậy" (giây)<input type="number" step="0.5" min="0" data-path="commands.catWake.cooldownMs" data-scale="1000" /></label>
+          <label>Hồi chiêu "mèo ăn" (giây)<input type="number" step="0.5" min="0" data-path="commands.catEat.cooldownMs" data-scale="1000" /></label>
+          <label>Chống spam mỗi người (giây)<input type="number" step="0.5" min="0" data-path="perUserCooldownMs" data-scale="1000" /></label>
+          <label>Ngưỡng quà nhỏ từ (xu)<input type="number" min="1" data-path="gifts.smallMin" /></label>
+          <label>Ngưỡng quà vừa từ (xu)<input type="number" min="1" data-path="gifts.mediumMin" /></label>
+          <label>Ngưỡng quà lớn từ (xu)<input type="number" min="1" data-path="gifts.largeMin" /></label>
+          <label>Mục tiêu xu ban đầu<input type="number" min="1" data-path="goal.initialCoins" /></label>
+          <label>Tăng mục tiêu mỗi vòng<input type="number" min="1" data-path="goal.increment" /></label>
+          <label>Chu kỳ sự kiện tự động (phút)<input type="number" step="0.5" min="0.5" data-path="randomEvents.intervalMs" data-scale="60000" /></label>
+          <label>Nền overlay<select data-path="overlay.background"><option value="transparent">Trong suốt</option><option value="kitchen">Nhà bếp</option></select></label>
+        </div>
+        <div class="row">
+          <button class="primary" id="btnQuick">💾 Lưu cấu hình</button>
+          <label class="muted"><input type="checkbox" id="applyGoal" checked /> áp dụng mục tiêu xu cho buổi live hiện tại</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Cấu hình nâng cao (toàn bộ JSON) <button id="btnLoadJson">Tải lại</button></h2>
+        <textarea id="cfgJson" rows="14" spellcheck="false"></textarea>
+        <div class="row"><button id="btnSaveJson">💾 Lưu toàn bộ JSON</button><span class="muted">Khoá thiếu / sai kiểu sẽ lấy giá trị mặc định.</span></div>
+      </div>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/game/dashboard.js"></script>
+</body>
+</html>

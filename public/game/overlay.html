@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mèo Boss vs Chó Ngố - Overlay</title>
+  <!--
+    Overlay game, khung dọc 9:16 thiết kế ở 720x1280, tự co giãn theo khung OBS.
+    Tuỳ chọn trên URL:
+      ?bg=kitchen | ?bg=transparent  -> ghi đè nền trong config (overlay.background)
+      ?sound=0                       -> tắt âm thanh
+      ?images=0                      -> bỏ qua ảnh PNG, dùng nhân vật vẽ sẵn (SVG)
+      ?preview=1                     -> xem thử trên trình duyệt (viền khung + nền caro). Không dùng cho OBS.
+  -->
+  <style>
+    html, body { margin:0; width:100vw; height:100vh; overflow:hidden; background:transparent;
+      font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color:#fff; }
+    * { box-sizing:border-box; }
+    #stage { position:absolute; left:0; top:0; width:720px; height:1280px; overflow:hidden; transform-origin:0 0; }
+    body.preview { background:#0b0d11; }
+    body.preview #stage.bg-transparent { border-radius:32px; box-shadow:0 0 0 3px #2a2f3a;
+      background:repeating-conic-gradient(#3a3f4a 0 25%, #2c3039 0 50%) 0 0 / 60px 60px; }
+    .hidden { display:none !important; }
+    .stroke { text-shadow: 0 2px 0 #000, 0 0 6px rgba(0,0,0,.9), 2px 0 0 #000, -2px 0 0 #000, 0 -2px 0 #000; }
+    .panel { background:rgba(10,12,18,.62); border:2px solid rgba(255,255,255,.18); border-radius:18px; }
+
+    /* ---- Nền bếp (tuỳ chọn) ---- */
+    #kitchen { position:absolute; inset:0; display:none; }
+    .bg-kitchen #kitchen { display:block;
+      background:
+        linear-gradient(180deg, transparent 61.5%, #b07a4a 61.5%, #b07a4a 62.5%, transparent 62.5%),
+        linear-gradient(180deg, #fbe3bd 0%, #f6d39f 62%, transparent 62%),
+        repeating-conic-gradient(#e8c393 0 25%, #f7dcb2 0 50%) 0 0 / 90px 90px; }
+    .bg-kitchen #kitchen::before { content:""; position:absolute; left:40px; top:470px; width:190px; height:200px; border-radius:12px;
+      background:linear-gradient(#9fd8ff, #dff3ff); border:12px solid #fff; box-shadow:0 6px 0 #c9935f; }
+    .bg-kitchen #kitchen::after { content:""; position:absolute; left:40px; top:560px; width:190px; height:12px; background:#fff; }
+
+    /* ---- Thanh đo ---- */
+    #meters { position:absolute; top:14px; left:16px; right:16px; display:flex; gap:14px; }
+    .meter { flex:1; padding:10px 12px 12px; }
+    .mlabel { display:flex; justify-content:space-between; align-items:baseline; font-weight:800; font-size:21px; margin-bottom:7px; white-space:nowrap; }
+    .mlabel b { font-size:24px; }
+    .bar { height:22px; border-radius:12px; background:rgba(0,0,0,.55); overflow:hidden; border:2px solid rgba(255,255,255,.35); }
+    .fill { height:100%; width:0; border-radius:10px; transition:width .6s ease; }
+    #catFill { background:linear-gradient(90deg,#ff9a3c,#ffd166); }
+    #dogFill { background:linear-gradient(90deg,#c97b3a,#ff5a5f); }
+    .meter.warn .bar { animation:warn 1s ease-in-out infinite; }
+    @keyframes warn { 50% { border-color:#ff5a5f; box-shadow:0 0 14px #ff5a5f; } }
+
+    /* ---- Mục tiêu xu ---- */
+    #goal { position:absolute; top:104px; left:16px; right:16px; padding:10px 14px 12px; }
+    #goalText { font-weight:800; font-size:21px; margin-bottom:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #goalFill { background:linear-gradient(90deg,#25f4ee,#fe2c55); }
+
+    /* ---- Chip số liệu ---- */
+    #chips { position:absolute; top:190px; left:16px; right:16px; display:flex; gap:10px; justify-content:center; }
+    .chip { padding:5px 14px; font-size:19px; font-weight:700; border-radius:999px; }
+    .chip b { color:#ffd166; }
+
+    /* ---- Bảng vinh danh ---- */
+    .board { position:absolute; top:236px; width:292px; padding:10px 12px; }
+    .board.left { left:16px; } .board.right { right:16px; }
+    .board h3 { margin:0 0 6px; font-size:19px; font-weight:800; }
+    .board ol { list-style:none; margin:0; padding:0; }
+    .board li { display:flex; gap:8px; font-size:18px; font-weight:600; line-height:29px; }
+    .board li .n { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .board li .v { color:#ffd166; font-weight:800; }
+    .board li.empty { opacity:.7; font-weight:500; }
+
+    /* ---- Banner sự kiện ---- */
+    #banner { position:absolute; top:432px; left:40px; right:40px; padding:12px 18px; text-align:center; border-radius:20px;
+      background:linear-gradient(135deg, rgba(254,44,85,.92), rgba(255,140,0,.92)); border:3px solid #fff; animation:pop .45s cubic-bezier(.2,1.6,.4,1); }
+    #banner .t { font-size:32px; font-weight:900; }
+    #banner .h { font-size:19px; font-weight:600; margin-top:2px; }
+    #banner .row { display:flex; justify-content:center; gap:18px; margin-top:6px; font-size:22px; font-weight:800; }
+    #banner .cd { background:rgba(0,0,0,.35); border-radius:999px; padding:2px 14px; }
+
+    /* ---- Thông báo nhỏ (bên trái) và bong bóng lệnh (bên phải) ---- */
+    #toasts { position:absolute; left:16px; top:560px; width:380px; display:flex; flex-direction:column; gap:8px; }
+    .toast { padding:9px 14px; font-size:20px; font-weight:700; border-radius:14px; background:rgba(10,12,18,.72); border-left:6px solid #ffd166;
+      animation: slideIn .35s ease-out, fadeAway .5s ease-in var(--hide,3s) forwards; }
+    .toast.bad { border-left-color:#ff5a5f; } .toast.good { border-left-color:#3ddc84; }
+    #bubbles { position:absolute; right:16px; top:560px; width:300px; height:220px; }
+    .bubble { position:absolute; right:0; bottom:0; max-width:300px; padding:8px 14px; border-radius:18px 18px 4px 18px; background:#fff; color:#1b1b1b;
+      font-size:19px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 4px 12px rgba(0,0,0,.35);
+      animation: bubbleUp var(--dur,3.2s) ease-out forwards; }
+    .bubble b { color:#fe2c55; }
+    .bubble.cat b { color:#e07b22; }
+    @keyframes bubbleUp { 0% { opacity:0; transform:translateY(20px) scale(.8); } 10% { opacity:1; transform:translateY(0) scale(1); }
+      75% { opacity:1; } 100% { opacity:0; transform:translateY(-170px); } }
+    @keyframes slideIn { from { opacity:0; transform:translateX(-30px); } to { opacity:1; transform:none; } }
+    @keyframes fadeAway { to { opacity:0; transform:translateY(-12px); } }
+    @keyframes pop { from { transform:scale(.4); opacity:0; } to { transform:scale(1); opacity:1; } }
+
+    /* ---- Cảnh: nhân vật, đĩa cá, đệm ---- */
+    #scene { position:absolute; inset:0; pointer-events:none; }
+    .paw { position:absolute; width:34px; height:24px; margin:-12px 0 0 -17px; font-size:22px; text-align:center; opacity:.28; transition:opacity .4s, transform .4s; }
+    .paw.on { opacity:.95; transform:scale(1.15); }
+    /* Vị trí / kích thước đệm, đĩa cá, nhân vật lấy từ config (overlay.layout) */
+    .prop { position:absolute; }
+    .prop svg, .prop img { width:100%; height:100%; display:block; object-fit:contain; object-position:50% 100%; }
+    #scene { transition:opacity .4s; }
+    .loading #scene { opacity:0; }
+    #cushion { transition:opacity .3s; }
+    #cushion.off { opacity:0; }
+    #plate { transform-origin:50% 80%; transition:transform .5s cubic-bezier(.3,1.5,.5,1), filter .4s, opacity .4s; }
+    #plate .fish { transition:opacity .3s, transform .4s; }
+    #plate[data-state="empty"] .fish { opacity:0; transform:translateY(-30px); }
+    #plate[data-state="empty"] img { filter:grayscale(1); opacity:.5; }
+    #plate[data-state="spilled"] { transform:rotate(-28deg) translate(-10px,10px); }
+    #plate.refill { animation:refill .6s cubic-bezier(.2,1.6,.4,1); }
+    @keyframes refill { 0% { transform:scale(.6); } 100% { transform:scale(1); } }
+    #spillFish { position:absolute; font-size:46px; transform:rotate(80deg); transition:opacity .3s; opacity:0; }
+    #spillFish.on { opacity:1; }
+    #mouse { position:absolute; top:1140px; left:0; font-size:52px; animation:mouseRun 3s linear infinite; }
+    @keyframes mouseRun { 0% { transform:translateX(-80px) scaleX(-1); } 49.9% { transform:translateX(720px) scaleX(-1); }
+      50% { transform:translateX(720px) scaleX(1); } 100% { transform:translateX(-80px) scaleX(1); } }
+
+    .actor { position:absolute; left:0; top:0; transform-origin:50% 100%; will-change:transform; }
+    .actor.glide { transition:transform .65s cubic-bezier(.3,.8,.3,1); }
+    #dogPos { z-index:3; }
+    #catPos { z-index:2; }
+    .face { position:absolute; inset:0; transition:transform .12s; }
+    .face.flip { transform:scaleX(-1); }
+    .body { position:absolute; inset:0; transform-origin:50% 100%; }
+    .sprite { position:absolute; inset:0; }
+    .sprite svg, .sprite img { width:100%; height:100%; display:block; object-fit:contain; object-position:50% 100%; }
+    #accLayer { position:absolute; }
+    .mood { position:absolute; left:50%; top:-34px; transform:translateX(-50%); font-size:40px; white-space:nowrap; text-align:center; filter:drop-shadow(0 2px 3px rgba(0,0,0,.6)); }
+    .mood small { display:block; font-size:18px; font-weight:800; background:rgba(10,12,18,.75); border-radius:10px; padding:2px 8px; margin-top:-4px; }
+    .nametag { position:absolute; left:50%; bottom:-30px; transform:translateX(-50%); font-size:16px; font-weight:900; letter-spacing:.04em; white-space:nowrap;
+      padding:2px 10px; border-radius:999px; background:rgba(10,12,18,.7); }
+    #catPos .nametag { color:#ffb057; } #dogPos .nametag { color:#e9b37a; }
+    .acc { position:absolute; transform:translate(-50%,-50%); line-height:1; filter:drop-shadow(0 2px 2px rgba(0,0,0,.4)); }
+    .acc.new { animation:accPop .8s cubic-bezier(.2,1.8,.4,1); }
+    @keyframes accPop { from { transform:translate(-50%,-50%) scale(0) rotate(-90deg); } }
+
+    /* Hiện đúng mắt / miệng theo tư thế (chỉ áp dụng cho nhân vật SVG vẽ sẵn) */
+    .eyes, .mouth { display:none; }
+    #catBody[data-pose="sleeping"] .e-closed, #catBody[data-pose="sleeping"] .m-calm,
+    #catBody[data-pose="oneEye"] .e-one, #catBody[data-pose="oneEye"] .m-calm,
+    #catBody[data-pose="awake"] .e-open, #catBody[data-pose="awake"] .m-calm,
+    #catBody[data-pose="angry"] .e-angry, #catBody[data-pose="angry"] .m-angry,
+    #catBody[data-pose="chasing"] .e-angry, #catBody[data-pose="chasing"] .m-open,
+    #catBody[data-pose="eating"] .e-happy, #catBody[data-pose="eating"] .m-open,
+    #dogBody[data-pose="sitting"] .e-normal, #dogBody[data-pose="sitting"] .m-smile,
+    #dogBody[data-pose="sneaking"] .e-sneak, #dogBody[data-pose="sneaking"] .m-smile,
+    #dogBody[data-pose="frozen"] .e-wide, #dogBody[data-pose="frozen"] .m-o,
+    #dogBody[data-pose="eating"] .e-happy, #dogBody[data-pose="eating"] .m-open,
+    #dogBody[data-pose="running"] .e-normal, #dogBody[data-pose="running"] .m-tongue,
+    #dogBody[data-pose="begging"] .e-sad, #dogBody[data-pose="begging"] .m-tongue { display:inline; }
+    #catBody[data-pose="awake"] .c-ears, #catBody[data-pose="angry"] .c-ears { transform:translateY(-6px); }
+    .c-ears { transition:transform .3s; }
+
+    /* Chuyển động theo tư thế */
+    #dogBody[data-pose="sitting"] { animation:bob 1.5s ease-in-out infinite alternate; }
+    #dogBody[data-pose="sneaking"] { animation:sneak .5s ease-in-out infinite alternate; }
+    #dogBody[data-pose="frozen"] { animation:shake .09s linear infinite; filter:saturate(.35) brightness(1.15) drop-shadow(0 0 12px #7fd4ff); }
+    #dogBody[data-pose="eating"] { animation:chomp .32s ease-in-out infinite alternate; }
+    #dogBody[data-pose="running"] { animation:hop .22s ease-in-out infinite alternate; }
+    #dogBody[data-pose="begging"] { animation:beg .6s ease-in-out infinite alternate; }
+    #catBody[data-pose="sleeping"] { animation:breathe 3s ease-in-out infinite; }
+    #catBody[data-pose="oneEye"] { animation:breathe 4s ease-in-out infinite; }
+    #catBody[data-pose="angry"] { animation:angry .5s ease-in-out infinite alternate; filter:drop-shadow(0 0 14px #ff3b3b); }
+    #catBody[data-pose="chasing"] { animation:hop .2s ease-in-out infinite alternate; }
+    #catBody[data-pose="eating"] { animation:chomp .32s ease-in-out infinite alternate; }
+    @keyframes bob { from { transform:translateY(0); } to { transform:translateY(-7px); } }
+    @keyframes sneak { from { transform:scaleY(.88) translateX(-3px); } to { transform:scaleY(.86) translateX(3px) translateY(-3px); } }
+    @keyframes shake { 0% { transform:translateX(-4px); } 50% { transform:translateX(4px); } 100% { transform:translateX(-4px); } }
+    @keyframes chomp { from { transform:scaleY(1); } to { transform:scaleY(.94) scaleX(1.03); } }
+    @keyframes hop { from { transform:translateY(0) rotate(-3deg); } to { transform:translateY(-14px) rotate(3deg); } }
+    @keyframes beg { from { transform:translateY(12px) rotate(-7deg) scaleY(.9); } to { transform:translateY(12px) rotate(7deg) scaleY(.9); } }
+    @keyframes breathe { 0%,100% { transform:scale(1,1); } 50% { transform:scale(1.03,1.06); } }
+    @keyframes angry { from { transform:scale(1.1,1.16) rotate(-2deg); } to { transform:scale(1.14,1.2) rotate(2deg); } }
+    .mood.float { animation:moodFloat 2s ease-in-out infinite; }
+    @keyframes moodFloat { 0%,100% { transform:translate(-50%,0); } 50% { transform:translate(-30%,-10px); } }
+
+    /* ---- Tên người tặng quà lớn / ăn mừng / lên cấp ---- */
+    #spotlight { position:absolute; left:0; right:0; top:470px; display:flex; justify-content:center; pointer-events:none; z-index:10; }
+    .spot { text-align:center; padding:22px 30px; border-radius:28px; background:rgba(10,12,18,.78); border:4px solid #ffd166; max-width:660px;
+      animation: pop .5s cubic-bezier(.2,1.6,.4,1), fadeAway .5s ease-in var(--hide,3.5s) forwards; }
+    .spot .k { font-size:28px; font-weight:800; color:#ffd166; }
+    .spot .big { font-size:62px; font-weight:900; line-height:1.1; margin:6px 0; word-break:break-word; }
+    .spot .s { font-size:24px; font-weight:700; }
+    .spot.goal { border-color:#3ddc84; } .spot.goal .k { color:#3ddc84; }
+    .spot.level { border-color:#25f4ee; } .spot.level .k { color:#25f4ee; }
+    #confetti { position:absolute; inset:0; width:720px; height:1280px; pointer-events:none; z-index:11; }
+
+    /* ---- Dòng hướng dẫn chạy dưới cùng ---- */
+    #marquee { position:absolute; left:0; right:0; bottom:0; height:58px; overflow:hidden; background:rgba(10,12,18,.72); border-top:3px solid #fe2c55; }
+    #marquee .track { display:flex; width:max-content; height:100%; align-items:center; animation:marquee var(--mq,22s) linear infinite; }
+    #marquee span { padding-right:90px; font-size:24px; font-weight:800; white-space:nowrap; }
+    @keyframes marquee { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+  </style>
+</head>
+<body>
+  <div id="stage" class="bg-transparent loading">
+    <div id="kitchen"></div>
+
+    <div id="meters">
+      <div class="meter panel" id="dogMeter"><div class="mlabel stroke"><span>🐶 Độ thèm của chó</span><b id="dogVal">0</b></div><div class="bar"><div class="fill" id="dogFill"></div></div></div>
+      <div class="meter panel" id="catMeter"><div class="mlabel stroke"><span>🐱 Độ no của mèo</span><b id="catVal">0</b></div><div class="bar"><div class="fill" id="catFill"></div></div></div>
+    </div>
+    <div id="goal" class="panel"><div id="goalText" class="stroke">Mục tiêu: 0 / 1.000 xu</div><div class="bar"><div class="fill" id="goalFill"></div></div></div>
+    <div id="chips">
+      <span class="chip panel stroke">🐟 Cá bị trộm: <b id="fishCount">0</b></span>
+      <span class="chip panel stroke">⭐ Chó Ngố cấp <b id="dogLevel">1</b></span>
+    </div>
+    <div class="board left panel"><h3 class="stroke">🐶 Đội đẩy chó</h3><ol id="cmdList"></ol></div>
+    <div class="board right panel"><h3 class="stroke">🏆 Top tặng quà</h3><ol id="giftList"></ol></div>
+
+    <div id="scene">
+      <div id="paws"></div>
+      <div id="cushion" class="prop"></div>
+      <div id="plate" class="prop" data-state="full"></div>
+      <div id="spillFish">🐟</div>
+      <div id="mouse" class="hidden">🐭</div>
+      <div id="catPos" class="actor glide">
+        <div class="face"><div class="body" id="catBody" data-pose="sleeping"><div class="sprite" id="catSprite"></div></div></div>
+        <div class="mood" id="catMood"></div>
+        <div class="nametag">MÈO BOSS</div>
+      </div>
+      <div id="dogPos" class="actor glide">
+        <div class="face"><div class="body" id="dogBody" data-pose="sitting"><div class="sprite" id="dogSprite"></div><div id="accLayer"></div></div></div>
+        <div class="mood" id="dogMood"></div>
+        <div class="nametag" id="dogTag">CHÓ NGỐ</div>
+      </div>
+      <div id="chaseMouse" class="actor hidden" style="width:60px;height:50px;font-size:46px;z-index:4">🐭</div>
+    </div>
+
+    <div id="banner" class="hidden stroke"><div class="t" id="bannerTitle"></div><div class="h" id="bannerHint"></div><div class="row" id="bannerRow"></div></div>
+    <div id="toasts"></div>
+    <div id="bubbles"></div>
+    <div id="spotlight"></div>
+    <canvas id="confetti" width="720" height="1280"></canvas>
+    <div id="marquee"><div class="track stroke"><span id="mq1"></span><span id="mq2"></span></div></div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/game/overlay.js"></script>
+</body>
+</html>

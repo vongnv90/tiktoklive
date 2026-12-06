@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { setupGame } from './game/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,6 +31,8 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 const server = http.createServer(app);
 const io = new Server(server);
+// Game "Mèo Boss vs Chó Ngố" (thư mục game/, namespace Socket.IO '/game')
+const game = setupGame({ app, io, server });
 
 // ---- Trạng thái phiên live ----------------------------------------
 let connection = null;
@@ -80,6 +83,7 @@ function normUser(u = {}) {
 
 function emitEvent(type, payload) {
   io.emit('live-event', { type, time: Date.now(), ...payload });
+  game.onLiveEvent(type, payload);
 }
 
 // Các hàm xử lý sự kiện - dùng chung cho live thật và chế độ thử

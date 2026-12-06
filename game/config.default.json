@@ -1,0 +1,154 @@
+{
+  "_ghiChu": "Cấu hình MẶC ĐỊNH (dự phòng) của game Mèo Boss vs Chó Ngố. KHÔNG sửa file này — hãy sửa game/config.json (hoặc dùng dashboard). Thời gian tính bằng mili giây (1000 = 1 giây).",
+  "start": {
+    "catFullness": 80,
+    "dogHunger": 30
+  },
+  "perUserCooldownMs": 2000,
+  "commands": {
+    "feedDog": {
+      "keywords": ["cho cho an"],
+      "label": "cho chó ăn",
+      "cooldownMs": 3000,
+      "stepAdd": 1,
+      "sneakMs": 1500,
+      "hungerAdd": 5,
+      "blockedFrozenMs": 2000,
+      "blockedStepBack": 1
+    },
+    "catSleep": {
+      "keywords": ["meo ngu"],
+      "label": "mèo ngủ",
+      "cooldownMs": 5000
+    },
+    "catWake": {
+      "keywords": ["meo day"],
+      "label": "mèo dậy",
+      "cooldownMs": 5000,
+      "oneEyeMs": 4000
+    },
+    "catEat": {
+      "keywords": ["meo an"],
+      "label": "mèo ăn",
+      "cooldownMs": 5000,
+      "fullnessAdd": 10,
+      "eatMs": 2000
+    },
+    "catchMouse": {
+      "keywords": ["bat chuot"],
+      "label": "bắt chuột",
+      "cooldownMs": 0
+    }
+  },
+  "dog": {
+    "maxStep": 5
+  },
+  "steal": {
+    "eatMs": 3000,
+    "hungerReduce": 40,
+    "caughtFrozenMs": 1000,
+    "caughtBegMs": 3000
+  },
+  "gifts": {
+    "_ghiChu": "tierBasis: 'total' = xếp tầng theo tổng xu của cả combo (mặc định), 'unit' = theo giá 1 món quà",
+    "tierBasis": "total",
+    "smallMin": 1,
+    "mediumMin": 10,
+    "largeMin": 100,
+    "catFullnessAdd": 10,
+    "small": { "eatMs": 3000, "hungerReduce": 20 },
+    "medium": { "runMs": 5000 },
+    "large": { "angryMs": 5000, "spotlightMs": 4000 }
+  },
+  "goal": {
+    "initialCoins": 1000,
+    "increment": 1000,
+    "feastMs": 4000,
+    "spotlightMs": 5000
+  },
+  "leveling": {
+    "fishPerLevel": 5,
+    "spotlightMs": 4000,
+    "_ghiChu": "Phụ kiện cộng dồn theo cấp. x, y = vị trí tâm (% khung hình chó), size = cỡ emoji (px). Khối image = toạ độ dùng khi chó là ảnh thật",
+    "accessories": [
+      { "level": 2, "emoji": "🎀", "name": "Nơ đỏ", "x": 66, "y": 8, "size": 44, "image": { "x": 62, "y": 5, "size": 46 } },
+      { "level": 3, "emoji": "👔", "name": "Cà vạt", "x": 57, "y": 64, "size": 40, "image": { "x": 50, "y": 60, "size": 42 } },
+      { "level": 4, "emoji": "🕶️", "name": "Kính râm", "x": 70, "y": 31, "size": 52, "image": { "x": 50, "y": 31, "size": 62 } }
+    ]
+  },
+  "randomEvents": {
+    "enabled": true,
+    "intervalMs": 300000,
+    "types": ["mouse", "doorbell", "spill"],
+    "mouse": { "durationMs": 10000, "requiredUsers": 5, "fullnessAdd": 20, "catchMs": 2500 },
+    "doorbell": { "awakeMs": 5000, "dogStepAdd": 2 },
+    "spill": { "lookMs": 3000 }
+  },
+  "biorhythm": {
+    "tickMs": 10000,
+    "catFullnessDecay": 1,
+    "dogHungerGain": 1,
+    "hungryDogStepMs": 15000
+  },
+  "overlay": {
+    "_ghiChu": "background: 'transparent' (trong suốt, chồng lên cảnh live) hoặc 'kitchen' (nền bếp)",
+    "background": "transparent",
+    "maxBubbles": 3,
+    "bubbleMs": 3200,
+    "toastMs": 3500,
+    "topCount": 5,
+    "sound": true,
+    "marquee": "Bình luận 'cho chó ăn' để đẩy chó tới đĩa cá • 'mèo dậy' để mèo canh cá • Tặng quà để kích hoạt sự kiện",
+    "marqueeSeconds": 22,
+    "goalText": "chó được ăn no một bữa",
+    "dogPath": {
+      "_ghiChu": "Vị trí chân chó (px trong khung 720x1280) ở bước 0 và bước tối đa; các bước giữa nội suy đều",
+      "from": { "x": 110, "y": 900, "scale": 0.78 },
+      "to": { "x": 215, "y": 1122, "scale": 1 }
+    },
+    "assets": {
+      "cat": {
+        "sleeping": "cat-sleeping.png",
+        "oneEye": "cat-one-eye.png",
+        "awake": "cat-awake.png",
+        "angry": "cat-angry.png",
+        "chasing": "cat-chasing.png",
+        "eating": "cat-eating.png"
+      },
+      "dog": {
+        "sitting": "dog-sitting.png",
+        "sneaking": "dog-sneaking.png",
+        "frozen": "dog-frozen.png",
+        "eating": "dog-eating.png",
+        "running": "dog-running.png",
+        "begging": "dog-begging.png"
+      },
+      "plate": "fish-plate.png",
+      "cushion": "cushion.png"
+    },
+    "imageProcessing": {
+      "_ghiChu": "Xử lý ảnh ngay trên overlay (file gốc giữ nguyên): removeBackground = xoá nền đơn sắc loang từ mép ảnh (ảnh PNG đã trong suốt thì tự bỏ qua), tolerance = độ lệch màu nền chấp nhận (tăng nếu còn sót nền, giảm nếu bị ăn vào nhân vật), autoCrop = cắt bỏ lề trống",
+      "removeBackground": true,
+      "tolerance": 34,
+      "autoCrop": true,
+      "maxSize": 720,
+      "_ghiChuPerFile": "Chỉnh riêng từng ảnh, ví dụ đĩa trắng trên nền kem cần tolerance thấp để không bị xoá mất viền đĩa",
+      "perFile": {
+        "fish-plate.png": { "tolerance": 8 }
+      }
+    },
+    "_ghiChuImageFacing": "Hướng mặt của ảnh tư thế chạy (dog-running, cat-chasing) để lật đúng chiều khi chạy vòng: 'left' hoặc 'right'",
+    "imageFacing": { "dog": "right", "cat": "right" },
+    "_ghiChuCushion": "Các tư thế mèo mà ảnh đã vẽ sẵn cái đệm -> ẩn cushion.png để không bị 2 cái đệm",
+    "catPosesWithCushion": ["sleeping", "oneEye", "awake"],
+    "layout": {
+      "_ghiChu": "Vị trí theo px trong khung 720x1280: x = tâm ngang, y = đáy (chân). width/height = khung chứa ảnh (ảnh tự co vừa, chân chạm đáy)",
+      "dog": { "width": 210, "height": 200 },
+      "cat": { "x": 570, "y": 1048, "width": 290, "height": 260 },
+      "plate": { "x": 370, "y": 1128, "width": 190, "height": 112 },
+      "cushion": { "x": 570, "y": 1052, "width": 290, "height": 130 }
+    }
+  },
+  "broadcastMaxPerSecond": 10,
+  "saveDebounceMs": 2000
+}
