@@ -8,8 +8,9 @@
     Overlay game, khung dọc 9:16 thiết kế ở 720x1280, tự co giãn theo khung OBS.
     Tuỳ chọn trên URL:
       ?bg=kitchen | ?bg=transparent  -> ghi đè nền trong config (overlay.background)
-      ?sound=0                       -> tắt âm thanh
-      ?images=0                      -> bỏ qua ảnh PNG, dùng nhân vật vẽ sẵn (SVG)
+      ?sound=0                       -> tắt hẳn âm thanh của overlay này
+      ?listen=0                      -> im lặng cho tới khi dashboard bấm "Bật âm thanh" (khung xem trước dùng)
+      ?images=0                     -> bỏ qua ảnh PNG, dùng nhân vật vẽ sẵn (SVG)
       ?preview=1                     -> xem thử trên trình duyệt (viền khung + nền caro). Không dùng cho OBS.
   -->
   <style>
@@ -186,6 +187,13 @@
     .spot.level { border-color:#25f4ee; } .spot.level .k { color:#25f4ee; }
     #confetti { position:absolute; inset:0; width:720px; height:1280px; pointer-events:none; z-index:11; }
 
+    /* ---- Chữ thay giọng đọc (máy không có giọng tiếng Việt) ---- */
+    #caption { position:absolute; left:30px; right:30px; bottom:74px; padding:10px 18px; text-align:center; font-size:24px; font-weight:800; line-height:1.3;
+      border-radius:16px; background:rgba(10,12,18,.8); border:3px solid #25f4ee; z-index:9; animation:pop .35s cubic-bezier(.2,1.6,.4,1); }
+    /* ---- Nút dự phòng khi trình duyệt chặn tự phát tiếng ---- */
+    #audioUnlock { position:absolute; left:50%; top:680px; transform:translateX(-50%); z-index:12; padding:12px 22px; font:inherit; font-size:22px; font-weight:800;
+      color:#fff; background:#fe2c55; border:3px solid #fff; border-radius:999px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.45); animation:warn 1.4s ease-in-out infinite; }
+
     /* ---- Dòng hướng dẫn chạy dưới cùng ---- */
     #marquee { position:absolute; left:0; right:0; bottom:0; height:58px; overflow:hidden; background:rgba(10,12,18,.72); border-top:3px solid #fe2c55; }
     #marquee .track { display:flex; width:max-content; height:100%; align-items:center; animation:marquee var(--mq,22s) linear infinite; }
@@ -233,10 +241,13 @@
     <div id="bubbles"></div>
     <div id="spotlight"></div>
     <canvas id="confetti" width="720" height="1280"></canvas>
+    <div id="caption" class="hidden stroke"></div>
+    <button id="audioUnlock" class="hidden" type="button">🔊 Bấm để bật âm thanh</button>
     <div id="marquee"><div class="track stroke"><span id="mq1"></span><span id="mq2"></span></div></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="/game/audio.js"></script>
   <script src="/game/overlay.js"></script>
 </body>
 </html>

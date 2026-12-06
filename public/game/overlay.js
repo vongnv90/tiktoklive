@@ -587,7 +587,6 @@
     const ms = it.ms || 4000;
     box.innerHTML = `<div class="spot stroke ${it.cls || ''}" style="--hide:${(ms - 500) / 1000}s"><div class="k">${it.k}</div><div class="big">${it.big}</div><div class="s">${it.s || ''}</div></div>`;
     if (it.confetti) confetti(it.confetti);
-    if (it.sound) sound(it.sound);
     setTimeout(nextSpot, ms);
   }
 
@@ -626,67 +625,107 @@
     else { confettiOn = false; ctx.clearRect(0, 0, W, H); }
   }
 
-  // ---- Âm thanh đơn giản bằng WebAudio (không cần file mp3) ----
-  let audioCtx;
-  function tone(freq, at, dur = 0.35, vol = 0.22) {
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    o.type = 'triangle';
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, audioCtx.currentTime + at);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + at + dur);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(audioCtx.currentTime + at);
-    o.stop(audioCtx.currentTime + at + dur);
-  }
-  function sound(kind) {
-    if (params.get('sound') === '0' || cfg?.overlay.sound === false) return;
-    try {
-      audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
-      if (kind === 'ding') tone(990, 0);
-      else if (kind === 'doorbell') { tone(660, 0, 0.5); tone(523, 0.45, 0.7); }
-      else if (kind === 'fanfare') [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.12, 0.4));
-      else if (kind === 'oops') { tone(300, 0, 0.2); tone(220, 0.15, 0.3); }
-    } catch {}
-  }
-
-  // ---- Xử lý hiệu ứng 1 lần từ server ----
+  // ---- Xử lý hiệu ứng 1 lần từ server (kèm hiệu ứng âm thanh + giọng đọc) ----
   function onFx(e) {
     const name = `<b>${esc(e.name)}</b>`;
     switch (e.type) {
       case 'bubble': addBubble(e); break;
-      case 'smallGift': toast(`🐟 ${name} ném cá cho Chó Ngố!`, 'good'); sound('ding'); break;
-      case 'mediumGift': toast(`🏃 ${name} tặng ${esc(e.giftName)}: Chó Ngố cuỗm cả con cá!`, 'good'); sound('ding'); break;
+      case 'smallGift': toast(`🐟 ${name} ném cá cho Chó Ngố!`, 'good'); audio.play('coinSmall'); break;
+      case 'mediumGift':
+        toast(`🏃 ${name} tặng ${esc(e.giftName)}: Chó Ngố cuỗm cả con cá!`, 'good');
+        audio.play('chase');
+        audio.say('mediumGift', { username: e.name });
+        break;
       case 'largeGift':
-        spotlight({ k: '👑 BOSS NỔI GIẬN! 👑', big: esc(e.name), s: `đã tặng ${esc(e.giftName)} x${e.count} (${fmt(e.coins)} xu)`, ms: e.ms, confetti: 260, sound: 'fanfare' });
+        spotlight({ k: '👑 BOSS NỔI GIẬN! 👑', big: esc(e.name), s: `đã tặng ${esc(e.giftName)} x${e.count} (${fmt(e.coins)} xu)`, ms: e.ms, confetti: 260 });
+        audio.play('fanfare');
+        audio.say('largeGift', { username: e.name });
         break;
       case 'goal':
-        spotlight({ cls: 'goal', k: '🎉 ĐẠT MỤC TIÊU! 🎉', big: `${fmt(e.goal)} xu`, s: `Chó Ngố được ăn no một bữa • Mục tiêu mới: ${fmt(e.next)} xu`, ms: e.ms, confetti: 450, sound: 'fanfare' });
+        spotlight({ cls: 'goal', k: '🎉 ĐẠT MỤC TIÊU! 🎉', big: `${fmt(e.goal)} xu`, s: `Chó Ngố được ăn no một bữa • Mục tiêu mới: ${fmt(e.next)} xu`, ms: e.ms, confetti: 450 });
+        audio.play('levelup');
+        audio.say('goal');
         break;
       case 'levelUp': {
         const acc = (e.accessories || []).map((a) => `${esc(a.emoji)} ${esc(a.name)}`).join(', ');
-        spotlight({ cls: 'level', k: '⭐ LÊN CẤP! ⭐', big: `Chó Ngố cấp ${e.level}`, s: acc ? `Phần thưởng: ${acc}` : 'Càng trộm càng giỏi!', ms: e.ms, confetti: 140, sound: 'fanfare' });
+        spotlight({ cls: 'level', k: '⭐ LÊN CẤP! ⭐', big: `Chó Ngố cấp ${e.level}`, s: acc ? `Phần thưởng: ${acc}` : 'Càng trộm càng giỏi!', ms: e.ms, confetti: 140 });
+        audio.play('levelup');
+        audio.say('levelUp', { level: e.level });
         break;
       }
       case 'steal': toast('😋 Chó Ngố trộm cá thành công!', 'good'); break;
-      case 'caught': toast('🚨 Mèo Boss bắt quả tang Chó Ngố!', 'bad'); sound('oops'); break;
+      case 'caught': toast('🚨 Mèo Boss bắt quả tang Chó Ngố!', 'bad'); break;
       case 'blocked': toast('🛑 Mèo Boss đang canh! Chó Ngố đứng hình', 'bad'); break;
       case 'catHungry': toast('😾 Mèo Boss đói rồi! Bình luận "mèo ăn"', 'bad'); break;
       case 'mouseResult': toast(e.success ? '🐭 Mèo Boss bắt được chuột! +no' : '🐭 Chuột chạy mất rồi!', e.success ? 'good' : 'bad'); break;
-      case 'event': sound(e.eventType === 'doorbell' ? 'doorbell' : 'ding'); break;
+      case 'event':
+        audio.play('event');
+        if (e.eventType === 'mouse') audio.say('mouse');
+        break;
     }
+  }
+
+  // Hiệu ứng âm thanh theo thay đổi tư thế (so state cũ với state mới)
+  function soundsFromState(a, b) {
+    const watching = (c) => c === 'oneEye' || c === 'awake';
+    if (b.dogStep > a.dogStep && b.dogState !== 'running') audio.play('dogStep');
+    if (watching(b.catState) && !watching(a.catState)) audio.play('catMeow');
+    if (b.dogState === 'frozen' && a.dogState !== 'frozen') audio.play('dogWhimper');
+    if (b.dogState === 'eating' && a.dogState !== 'eating') audio.play('eat');
+  }
+
+  // Chữ thay giọng đọc (khi máy không có giọng tiếng Việt)
+  function showCaption(text) {
+    const c = $('caption');
+    if (!text) { c.classList.add('hidden'); return; }
+    c.textContent = '📢 ' + text;
+    c.classList.remove('hidden');
+    c.style.animation = 'none';
+    void c.offsetWidth;
+    c.style.animation = '';
   }
 
   // ---- Kết nối realtime ----
   const socket = io('/game');
+
+  // Âm thanh: OBS thường tự phát được; trình duyệt thường cần 1 lần bấm (nút 🔊 hoặc bấm vào trang)
+  const AUDIO_KIND = PREVIEW && window.parent !== window ? 'preview' : window.obsstudio ? 'obs' : 'browser';
+  let audioStatus = null;
+  const audio = window.createGameAudio({
+    kind: AUDIO_KIND,
+    hardMute: params.get('sound') === '0',
+    localMute: params.get('listen') === '0',
+    onStatus(st) {
+      audioStatus = st;
+      $('audioUnlock').classList.toggle('hidden', !st.blocked);
+      if (socket.connected) socket.emit('overlay:status', st);
+    },
+    onCaption: showCaption,
+  });
+  $('audioUnlock').addEventListener('click', (e) => { e.stopPropagation(); audio.unlock(); });
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => audio.blocked && audio.unlock());
+  // Khung xem trước trên dashboard: nút "Bật âm thanh" gửi postMessage sang đây
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'game-audio') return;
+    audio.setLocalMute(!e.data.listen);
+    if (e.data.listen) audio.unlock();
+  });
+  socket.on('audioCmd', (c) => {
+    if (c.action === 'unlock') audio.unlock();
+    else if (c.action === 'testVoice') audio.say('test');
+    else if (c.action === 'reload') audio.refreshFiles(true);
+  });
+
   socket.on('config', (c) => {
     const first = !cfg;
     applyConfig(c);
-    if (first) loadAssets();
+    audio.setConfig(c.audio);
+    if (first) { loadAssets(); audio.refreshFiles(); }
   });
   socket.on('state', (s) => {
     clockOffset = s.serverNow - Date.now();
     const first = !state;
+    if (state) soundsFromState(state, s);
     state = s;
     if (first && cfg) {
       // Lần đầu: đặt nhân vật vào chỗ ngay, không trượt từ góc màn hình
@@ -702,8 +741,11 @@
     render(s);
   });
   socket.on('fx', onFx);
-  socket.on('connect', () => { if (cfg) loadAssets(); });
+  socket.on('connect', () => {
+    if (cfg) loadAssets();
+    if (audioStatus) socket.emit('overlay:status', audioStatus); // server khởi động lại -> báo lại trạng thái âm thanh
+  });
 
   // Cho phép chụp/kiểm thử: window.__game
-  window.__game = { get state() { return state; }, confetti, toast, processImage };
+  window.__game = { get state() { return state; }, confetti, toast, processImage, audio };
 })();

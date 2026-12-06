@@ -12,7 +12,7 @@ Chạy `npm start` như bình thường (cần Node 20 trở lên), sau đó m�
 
 Tham số thêm trên URL của overlay:
 - `?bg=kitchen`: dùng nền bếp.
-- `?sound=0`: tắt âm thanh.
+- `?sound=0`: tắt hẳn âm thanh của overlay đó.
 - `?images=0`: dùng nhân vật vẽ sẵn (SVG) thay cho ảnh.
 - `?preview=1`: xem thử trên trình duyệt. Không dùng tham số này trong OBS.
 
@@ -61,6 +61,46 @@ Sau khi thả ảnh, refresh nguồn Browser trong OBS (chuột phải → Refre
 | `layout` | Vị trí và kích thước khung của mèo, đĩa cá, đệm. `x` = tâm ngang, `y` = đáy, tính theo khung 720×1280 |
 | `dogPath` | Vị trí chân chó ở bước đầu và bước cuối |
 | `leveling.accessories[].image` | Vị trí phụ kiện (nơ, cà vạt, kính) khi chó dùng ảnh thật |
+
+## Âm thanh
+
+Overlay phát 3 lớp âm thanh: nhạc nền, hiệu ứng và giọng đọc. Vì tiếng phát từ chính trang overlay nên OBS / LIVE Studio thu được. Trong Browser Source của OBS, tick **Control audio via OBS** để tiếng đi thẳng vào stream.
+
+Thả file vào `public/game/assets/audio/` với đúng các tên sau:
+
+| File | Khi nào phát |
+|---|---|
+| `bgm.mp3` | Nhạc nền, lặp liên tục ở âm lượng thấp (mặc định 15%) |
+| `dog-step.mp3` | Chó rón rén tiến 1 bước |
+| `cat-meow.mp3` | Mèo hé một mắt / thức dậy |
+| `dog-whimper.mp3` | Chó bị bắt quả tang, đứng hình |
+| `eat.mp3` | Chó ăn cá (trộm thành công, được ném cá, ăn no) |
+| `coin-small.mp3` | Quà nhỏ |
+| `chase.mp3` | Quà vừa (chó chạy, mèo đuổi), nên dài 3–5 giây |
+| `fanfare.mp3` | Quà lớn (mèo nổi giận, pháo giấy) |
+| `levelup.mp3` | Đạt mục tiêu xu / chó lên cấp |
+| `event.mp3` | Sự kiện ngẫu nhiên bắt đầu |
+
+- Game cũng đọc file trong `public/game/audio/`. Nếu cùng một tên file có ở cả hai thư mục thì dùng file trong `public/game/assets/audio/`.
+- Thư mục trống hoặc thiếu file nào thì game vẫn chạy, chỉ thiếu tiếng đó. Dashboard liệt kê các file còn thiếu và cảnh báo riêng nếu thiếu nhạc nền.
+- Thả file mới vào thì bấm **Nạp lại file âm thanh** trên dashboard (hoặc refresh overlay trong OBS).
+- **Chỉ dùng nhạc không bản quyền** (royalty-free / Creative Commons), nếu không TikTok có thể tắt tiếng buổi live.
+
+Trên dashboard, thẻ **Âm thanh** có:
+- **Âm thanh: BẬT/TẮT**: tắt toàn bộ âm thanh của mọi overlay (game vẫn chạy).
+- **Bật âm thanh**: khung xem trước trên dashboard mặc định im lặng để tiếng không bị trùng với OBS. Bấm nút này để nghe thử ngay trên dashboard, đồng thời nhắc mọi overlay thử mở tiếng lại.
+- Thanh trượt âm lượng nhạc nền / hiệu ứng / giọng đọc, mức nhạc nền khi nhỏ lại, tốc độ và cao độ giọng đọc. Thả tay là lưu vào `game/config.json` và overlay áp dụng ngay.
+- **Thử giọng đọc**: mọi overlay đọc một câu thử.
+- Danh sách overlay đang mở: phát được hay bị chặn, nhạc nền, số hiệu ứng đã nạp, giọng đọc đang dùng.
+
+Cách game xử lý:
+- Khi có giọng đọc hoặc hiệu ứng lớn (`fanfare`, `levelup`), nhạc nền tự nhỏ lại rồi trở về mức cũ (ducking).
+- Chống chồng tiếng: cùng một hiệu ứng không phát quá 1 lần/giây. Tối đa 3 hiệu ứng cùng lúc; hiệu ứng mới chỉ được chen vào nếu quan trọng hơn tiếng kém nhất đang phát (quà lớn > quà vừa > quà nhỏ > lệnh thường).
+- Giọng đọc dùng giọng có sẵn trong máy (Web Speech API), chọn giọng `vi-VN`. Hàng đợi tối đa 3 câu; câu quan trọng hơn thay câu cũ chưa đọc. Tên người dùng được bỏ emoji, ký tự đặc biệt trước khi đọc.
+- Máy không có giọng tiếng Việt: overlay hiện chữ ở cuối màn hình thay cho giọng đọc, dashboard cảnh báo.
+- Trình duyệt chặn tự phát tiếng (thường gặp khi mở overlay bằng tab trình duyệt): overlay hiện nút **🔊 Bấm để bật âm thanh**, bấm vào bất kỳ đâu trên trang là được. OBS thường được phép phát tiếng sẵn; nếu vẫn bị chặn thì chuột phải vào nguồn → **Interact** → bấm nút 🔊.
+
+Các thông số nằm trong `game/config.json` → `audio`: `enabled`, `bgmVolume`, `sfxVolume`, `ttsVolume`, `duckRatio`, `sfxMinGapMs`, `maxConcurrentSfx`, tên file và mức ưu tiên từng hiệu ứng (`sfx`), câu đọc và mức ưu tiên (`tts.messages`), `tts.rate`, `tts.pitch`, `tts.voiceName` (để trống = tự chọn theo `tts.lang`). Đặt `synthFallback: true` nếu muốn nghe tiếng bíp thay cho file còn thiếu trong lúc thử.
 
 ## Dữ liệu lưu bền
 

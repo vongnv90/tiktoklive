@@ -60,6 +60,10 @@
     .hidden { display:none !important; }
     .toast { position:fixed; right:16px; bottom:16px; background:#232834; border:1px solid var(--line); padding:10px 14px; border-radius:10px; opacity:0; transition:opacity .3s; pointer-events:none; }
     .toast.show { opacity:1; }
+    input[type="range"] { padding:0; accent-color:var(--accent); }
+    .warn { padding:7px 10px; border-radius:8px; background:#3a2a10; border:1px solid #7a5a1c; color:#ffd98a; font-size:12.5px; margin-top:6px; }
+    .warn.bad { background:#3a1720; border-color:#7a2a35; color:#ffb3c0; }
+    .warn.ok { background:#12301f; border-color:#2a6b45; color:#a8f0c6; }
   </style>
 </head>
 <body>
@@ -130,6 +134,37 @@
           <button id="btnAuto">Sự kiện tự động: …</button>
           <span class="muted">"Chó tiến 1 bước" bỏ qua việc mèo chặn, nhưng vẫn xét trộm cá / bị bắt khi chạm đĩa.</span>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>🔊 Âm thanh <span class="muted" style="text-transform:none">overlay phát tiếng, OBS thu lại</span></h2>
+        <div class="row tight">
+          <button id="btnAudioMaster">Âm thanh: …</button>
+          <button id="btnListen" class="primary">🔊 Bật âm thanh</button>
+          <button id="btnTestVoice">🗣️ Thử giọng đọc</button>
+          <button id="btnAudioReload">🔄 Nạp lại file âm thanh</button>
+        </div>
+        <div class="grid2" id="audioCfg" style="margin-top:10px">
+          <label>Nhạc nền <b data-out="audio.bgmVolume"></b><input type="range" min="0" max="100" step="1" data-apath="audio.bgmVolume" data-scale="0.01" data-unit="%" /></label>
+          <label>Hiệu ứng <b data-out="audio.sfxVolume"></b><input type="range" min="0" max="100" step="1" data-apath="audio.sfxVolume" data-scale="0.01" data-unit="%" /></label>
+          <label>Giọng đọc <b data-out="audio.ttsVolume"></b><input type="range" min="0" max="100" step="1" data-apath="audio.ttsVolume" data-scale="0.01" data-unit="%" /></label>
+          <label>Nhạc nền khi nhỏ lại (ducking) <b data-out="audio.duckRatio"></b><input type="range" min="0" max="100" step="5" data-apath="audio.duckRatio" data-scale="0.01" data-unit="%" /></label>
+          <label>Tốc độ đọc <b data-out="audio.tts.rate"></b><input type="range" min="50" max="200" step="5" data-apath="audio.tts.rate" data-scale="0.01" data-unit="x" /></label>
+          <label>Cao độ giọng <b data-out="audio.tts.pitch"></b><input type="range" min="0" max="200" step="5" data-apath="audio.tts.pitch" data-scale="0.01" data-unit="x" /></label>
+        </div>
+        <div id="audioWarn" style="margin-top:10px"></div>
+        <div id="overlayList" class="kv" style="margin-top:8px"></div>
+        <details style="margin-top:10px">
+          <summary class="muted">Hướng dẫn âm thanh</summary>
+          <ul class="muted" style="margin:6px 0 0; padding-left:18px; line-height:1.6">
+            <li>File âm thanh đặt trong <code>public/game/assets/audio/</code>: <code>bgm.mp3</code> (nhạc nền) và các hiệu ứng như <code>dog-step.mp3</code>, <code>fanfare.mp3</code>… Thiếu file nào thì game chỉ thiếu tiếng đó. Thả file mới vào thì bấm "Nạp lại file âm thanh".</li>
+            <li>Chỉ dùng nhạc <b>không bản quyền</b> (royalty-free / Creative Commons), nếu không TikTok có thể tắt tiếng buổi live.</li>
+            <li>OBS: trong Browser Source, tick <i>Control audio via OBS</i> (Điều khiển âm thanh qua OBS) để tiếng của overlay đi thẳng vào stream.</li>
+            <li>Nếu overlay báo "bị chặn": trên trình duyệt chỉ cần bấm vào trang overlay. Trong OBS: chuột phải vào nguồn → <i>Interact</i> (Tương tác) → bấm nút 🔊 trên overlay.</li>
+            <li>Khung xem trước bên trái mặc định im lặng để tiếng không bị trùng với OBS. Bấm "Bật âm thanh" để nghe thử ngay trên dashboard. Khi đang live bằng OBS trên cùng máy thì nên tắt nghe thử.</li>
+            <li>Giọng đọc dùng giọng có sẵn trong máy (Web Speech API). Nếu overlay báo không có giọng vi-VN, overlay sẽ hiện chữ thay cho giọng đọc. Trên Windows có thể thử cài giọng tiếng Việt trong Settings → Time &amp; Language → Speech, rồi refresh overlay; danh sách bên trên sẽ cho biết overlay có nhận được giọng hay không.</li>
+          </ul>
+        </details>
       </div>
 
       <div class="card">

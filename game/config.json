@@ -97,7 +97,6 @@
     "bubbleMs": 3200,
     "toastMs": 3500,
     "topCount": 5,
-    "sound": true,
     "marquee": "Bình luận 'cho chó ăn' để đẩy chó tới đĩa cá • 'mèo dậy' để mèo canh cá • Tặng quà để kích hoạt sự kiện",
     "marqueeSeconds": 22,
     "goalText": "chó được ăn no một bữa",
@@ -147,6 +146,50 @@
       "cat": { "x": 570, "y": 1048, "width": 290, "height": 260 },
       "plate": { "x": 370, "y": 1128, "width": 190, "height": 112 },
       "cushion": { "x": 570, "y": 1052, "width": 290, "height": 130 }
+    }
+  },
+  "audio": {
+    "_ghiChu": "Âm thanh phát từ overlay (OBS thu lại). File đặt trong public/game/assets/audio/. Thiếu file nào thì bỏ qua lặng lẽ. Âm lượng từ 0 đến 1 (0.15 = 15%).",
+    "enabled": true,
+    "bgm": "bgm.mp3",
+    "bgmVolume": 0.15,
+    "sfxVolume": 0.8,
+    "ttsVolume": 1,
+    "_ghiChuDuck": "Ducking: khi có giọng đọc hoặc hiệu ứng lớn (duck: true), nhạc nền giảm còn bgmVolume x duckRatio, chuyển mượt trong duckFadeMs",
+    "duckRatio": 0.3,
+    "duckFadeMs": 400,
+    "_ghiChuSfx": "Chống chồng tiếng: cùng một hiệu ứng cách nhau tối thiểu sfxMinGapMs; tối đa maxConcurrentSfx tiếng cùng lúc, hiệu ứng mới có priority cao hơn thay tiếng thấp nhất đang phát. synthFallback: true = thiếu file thì kêu bíp tổng hợp (để thử), false = im lặng",
+    "sfxMinGapMs": 1000,
+    "maxConcurrentSfx": 3,
+    "synthFallback": false,
+    "sfx": {
+      "dogStep": { "file": "dog-step.mp3", "priority": 1 },
+      "catMeow": { "file": "cat-meow.mp3", "priority": 1 },
+      "dogWhimper": { "file": "dog-whimper.mp3", "priority": 1 },
+      "eat": { "file": "eat.mp3", "priority": 1 },
+      "coinSmall": { "file": "coin-small.mp3", "priority": 2 },
+      "event": { "file": "event.mp3", "priority": 2 },
+      "chase": { "file": "chase.mp3", "priority": 3 },
+      "fanfare": { "file": "fanfare.mp3", "priority": 4, "duck": true },
+      "levelup": { "file": "levelup.mp3", "priority": 4, "duck": true }
+    },
+    "tts": {
+      "_ghiChu": "Giọng đọc bằng Web Speech API của trình duyệt. voiceName để trống = tự chọn giọng theo lang. Hàng đợi tối đa queueMax câu; câu mới có priority cao hơn thay câu cũ chưa đọc. {username} được lọc emoji / ký tự đặc biệt trước khi đọc",
+      "enabled": true,
+      "lang": "vi-VN",
+      "voiceName": "",
+      "rate": 1,
+      "pitch": 1,
+      "queueMax": 3,
+      "maxNameLength": 30,
+      "messages": {
+        "mediumGift": { "text": "Cảm ơn {username} đã tặng quà! Chó ngố được ăn cá rồi!", "priority": 2 },
+        "largeGift": { "text": "Boss nổi giận rồi! Cảm ơn {username}!", "priority": 4 },
+        "goal": { "text": "Đủ mục tiêu rồi cả nhà ơi, chó ngố được ăn no một bữa!", "priority": 5 },
+        "levelUp": { "text": "Chó ngố lên cấp {level} rồi!", "priority": 3 },
+        "mouse": { "text": "Chuột chạy qua kìa, bình luận bắt chuột nhanh lên cả nhà!", "priority": 1 },
+        "test": { "text": "Xin chào cả nhà! Đây là giọng đọc thử của Mèo Boss và Chó Ngố.", "priority": 5 }
+      }
     }
   },
   "broadcastMaxPerSecond": 10,

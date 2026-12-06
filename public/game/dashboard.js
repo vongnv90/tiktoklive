@@ -27,7 +27,7 @@
   // ---- Link overlay ----
   const overlayUrl = location.origin + '/game/overlay.html';
   $('overlayUrl').textContent = overlayUrl;
-  $('preview').src = '/game/overlay.html?preview=1&sound=0';
+  $('preview').src = '/game/overlay.html?preview=1&listen=0'; // im lặng cho tới khi bấm "Bật âm thanh"
   $('btnCopy').onclick = () => { navigator.clipboard?.writeText(overlayUrl); toast('Đã copy link overlay'); };
 
   let toastTimer;
@@ -200,15 +200,127 @@
     toast(r.ok ? 'Đã lưu toàn bộ cấu hình' : 'Lỗi: ' + r.error);
   };
 
+  // ---- Âm thanh ----
+  const KIND_LABEL = { obs: 'Overlay OBS', browser: 'Overlay trình duyệt', preview: 'Khung xem trước' };
+  const BGM_LABEL = { playing: 'đang phát', ready: 'sẵn sàng', loading: 'đang tải', missing: 'thiếu file', error: 'lỗi file', off: 'không dùng', blocked: 'bị chặn' };
+  let audioFiles = null; // kết quả /api/game/audio
+  let overlays = []; // trạng thái âm thanh do từng overlay báo về
+  let listening = false; // khung xem trước đang phát tiếng?
+
+  function showAudioVal(inp) {
+    const v = Number(inp.value);
+    document.querySelector(`[data-out="${inp.dataset.apath}"]`).textContent = inp.dataset.unit === '%' ? `${v}%` : `${(v / 100).toFixed(2)}x`;
+  }
+  function fillAudio() {
+    if (!config?.audio) return;
+    document.querySelectorAll('#audioCfg [data-apath]').forEach((inp) => {
+      if (document.activeElement !== inp) inp.value = Math.round(Number(getPath(config, inp.dataset.apath)) / Number(inp.dataset.scale));
+      showAudioVal(inp);
+    });
+    const on = config.audio.enabled;
+    $('btnAudioMaster').textContent = on ? '🔊 Âm thanh: BẬT' : '🔇 Âm thanh: TẮT';
+    $('btnAudioMaster').classList.toggle('on', on);
+    $('btnAudioMaster').classList.toggle('danger', !on);
+  }
+  // Kéo thanh trượt: hiện số ngay, thả tay mới lưu vào config.json (overlay áp dụng tức thì)
+  document.querySelectorAll('#audioCfg [data-apath]').forEach((inp) => {
+    inp.addEventListener('input', () => showAudioVal(inp));
+    inp.addEventListener('change', async () => {
+      const patch = {};
+      setPath(patch, inp.dataset.apath, +(Number(inp.value) * Number(inp.dataset.scale)).toFixed(3));
+      const r = await post('/api/game/config', { config: patch, mode: 'patch' });
+      if (!r.ok) toast('Lỗi: ' + r.error);
+    });
+  });
+
+  $('btnAudioMaster').onclick = async () => {
+    const on = !config.audio.enabled;
+    const r = await post('/api/game/config', { config: { audio: { enabled: on } }, mode: 'patch' });
+    toast(r.ok ? (on ? 'Đã bật âm thanh overlay' : 'Đã tắt toàn bộ âm thanh overlay') : 'Lỗi: ' + r.error);
+  };
+
+  // "Bật âm thanh": thao tác bấm này cho phép khung xem trước phát tiếng (kích hoạt AudioContext),
+  // đồng thời nhắc mọi overlay đang mở thử mở tiếng lại
+  $('btnListen').onclick = () => {
+    listening = !listening;
+    $('preview').contentWindow?.postMessage({ type: 'game-audio', listen: listening }, location.origin);
+    if (listening) post('/api/game/audio/command', { action: 'unlock' });
+    $('btnListen').textContent = listening ? '🔇 Tắt nghe thử' : '🔊 Bật âm thanh';
+    $('btnListen').classList.toggle('primary', !listening);
+    $('btnListen').classList.toggle('on', listening);
+    toast(listening ? 'Khung xem trước đang phát tiếng' : 'Khung xem trước im lặng');
+  };
+  // Khung xem trước tải lại thì giữ đúng trạng thái nghe thử
+  $('preview').addEventListener('load', () => {
+    if (listening) setTimeout(() => $('preview').contentWindow?.postMessage({ type: 'game-audio', listen: true }, location.origin), 500);
+  });
+
+  async function audioCmd(action, okText) {
+    const r = await post('/api/game/audio/command', { action });
+    toast(r.ok ? `${okText} (${r.overlays} overlay đang mở)` : r.error || 'Lỗi');
+  }
+  $('btnTestVoice').onclick = () => audioCmd('testVoice', 'Đã gửi câu đọc thử');
+  $('btnAudioReload').onclick = () => { audioCmd('reload', 'Đã yêu cầu overlay nạp lại file'); loadAudioFiles(); };
+
+  async function loadAudioFiles() {
+    try { audioFiles = await (await fetch('/api/game/audio', { cache: 'no-store' })).json(); } catch { audioFiles = null; }
+    renderAudio();
+  }
+  setInterval(loadAudioFiles, 15000);
+
+  // Cảnh báo: thiếu file (server kiểm tra) + tình trạng từng overlay (overlay tự báo)
+  function renderAudio() {
+    const warn = [];
+    if (config?.audio && !config.audio.enabled) warn.push(['bad', '🔇 Âm thanh đang TẮT: mọi overlay im lặng, game vẫn chạy bình thường.']);
+    if (audioFiles) {
+      const exp = audioFiles.expected || [];
+      const bgm = exp.find((e) => e.key === 'bgm');
+      const miss = exp.filter((e) => e.key !== 'bgm' && !e.present).map((e) => e.file);
+      if (bgm && !bgm.present) warn.push(['bad', `⚠️ Thiếu file nhạc nền <code>${esc(audioFiles.folder)}/${esc(bgm.file)}</code>. Overlay đang chạy không nhạc.`]);
+      if (miss.length) warn.push(['', `Thiếu ${miss.length}/${exp.length - 1} file hiệu ứng (game bỏ qua lặng lẽ): ${miss.map(esc).join(', ')}`]);
+      if (bgm?.present && !miss.length) {
+        const from = [...new Set(exp.map((e) => e.folder).filter(Boolean))].join(', ');
+        warn.push(['ok', `✅ Đủ file nhạc nền và hiệu ứng (đang đọc từ ${esc(from)}).`]);
+      }
+    }
+    if (!overlays.length) warn.push(['', 'Chưa có overlay nào đang mở.']);
+    for (const o of overlays) {
+      const name = KIND_LABEL[o.kind] || o.kind;
+      if (o.blocked) warn.push(['bad', `⚠️ ${name}: trình duyệt đang chặn tiếng. Bấm vào trang overlay, hoặc trong OBS: chuột phải nguồn → Interact → bấm nút 🔊.`]);
+      if (o.voiceState === 'none' || o.voiceState === 'unsupported') warn.push(['', `⚠️ ${name}: không có giọng đọc vi-VN, overlay sẽ hiện chữ thay cho giọng đọc.`]);
+      if (o.bgm === 'error') warn.push(['bad', `⚠️ ${name}: không phát được file nhạc nền ${esc(o.bgmFile)} (file hỏng hoặc sai định dạng).`]);
+    }
+    $('audioWarn').innerHTML = warn.map(([cls, t]) => `<div class="warn ${cls}">${t}</div>`).join('');
+
+    $('overlayList').innerHTML = overlays
+      .map((o) => {
+        const sound = !o.enabled ? '🔇 tắt' : o.localMute ? '🔇 im lặng (chưa bật nghe thử)' : o.blocked ? '⛔ bị chặn' : '🔊 phát được';
+        const voice =
+          o.voiceState === 'ok' ? `${esc(o.voice)} (${esc(o.voiceLang)})`
+          : o.voiceState === 'loading' ? 'đang dò…'
+          : o.voiceState === 'unsupported' ? 'trình duyệt không hỗ trợ'
+          : `không có vi-VN (máy có ${o.voicesCount} giọng)`;
+        const sfxTotal = o.sfxLoaded.length + o.sfxMissing.length;
+        return `<span>${esc(KIND_LABEL[o.kind] || o.kind)}</span><span>${sound} · nhạc nền: ${BGM_LABEL[o.bgm] || esc(o.bgm)} · hiệu ứng: ${o.sfxLoaded.length}/${sfxTotal} · giọng: ${voice}</span>`;
+      })
+      .join('');
+  }
+
   // ---- Realtime ----
   const socket = io('/game');
-  socket.on('connect', () => { $('dot').classList.add('on'); loadSave(); });
+  socket.on('connect', () => { $('dot').classList.add('on'); loadSave(); loadAudioFiles(); });
   socket.on('disconnect', () => $('dot').classList.remove('on'));
   socket.on('config', (c) => {
     const first = !config;
     config = c;
     fillQuick();
+    fillAudio();
+    loadAudioFiles();
     if (first || document.activeElement !== $('cfgJson')) $('cfgJson').value = JSON.stringify(c, null, 2);
+  });
+  socket.on('overlays', (list) => {
+    overlays = Array.isArray(list) ? list : [];
+    renderAudio();
   });
   socket.on('state', (s) => {
     clockOffset = s.serverNow - Date.now();
